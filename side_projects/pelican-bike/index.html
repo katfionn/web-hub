@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>鹈鹕骑自行车 🚲</title>
+<title>鹉鹕骑自行车 🚲</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
   body{background:#87CEEB;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:'Segoe UI',sans-serif;overflow:hidden}
@@ -13,7 +13,7 @@
 </head>
 <body>
 <canvas id="c" width="800" height="480"></canvas>
-<p class="caption">🦩 鹈鹕的骑行日记</p>
+<p class="caption">🦩 鹉鹕的骑行日记</p>
 <script>
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
@@ -117,8 +117,8 @@ function drawBike(wx,angle,pedalAngle){
   drawWheel(rx,ry,WHEEL_R,angle);
 }
 function drawPelican(bx,pedalAngle){
-  const saddle={x:bx-10+10-2,y:AXLE_Y-100-2};
-  const bodyX=saddle.x-8,bodyY=saddle.y-42;
+  const saddle={x:bx-2,y:AXLE_Y-102};
+  const bodyX=saddle.x-6,bodyY=saddle.y-20;
   ctx.save();
   const bbx=bx-10,bby=AXLE_Y-10,crankLen=24;
   for(const pa of[pedalAngle,pedalAngle+Math.PI]){
@@ -136,15 +136,15 @@ function drawPelican(bx,pedalAngle){
     ctx.beginPath();ctx.ellipse(0,0,5,18,0,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   ctx.fillStyle='#f0f0f0';ctx.shadowColor='rgba(0,0,0,0.12)';ctx.shadowBlur=8;
-  ctx.beginPath();ctx.ellipse(bodyX,bodyY,32,22,-0.15,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+  ctx.beginPath();ctx.ellipse(bodyX,bodyY,36,24,-0.1,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
   const wflap=Math.sin(t*2.5)*0.08;
   ctx.save();ctx.translate(bodyX,bodyY);ctx.rotate(wflap);
   ctx.fillStyle='#ddd';
   ctx.beginPath();ctx.moveTo(-10,0);ctx.bezierCurveTo(-28,-18,-38,2,-32,14);ctx.bezierCurveTo(-20,20,-6,10,-10,0);ctx.fill();
   ctx.restore();
   ctx.strokeStyle='#fff';ctx.lineWidth=14;ctx.lineCap='round';
-  ctx.beginPath();ctx.moveTo(bodyX+20,bodyY-8);ctx.quadraticCurveTo(bodyX+32,bodyY-30,bodyX+26,bodyY-54);ctx.stroke();
-  const hx=bodyX+24,hy=bodyY-62;
+  ctx.beginPath();ctx.moveTo(bodyX+22,bodyY-6);ctx.quadraticCurveTo(bodyX+34,bodyY-24,bodyX+28,bodyY-42);ctx.stroke();
+  const hx=bodyX+26,hy=bodyY-50;
   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(hx,hy,18,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#f4a940';
   ctx.beginPath();ctx.moveTo(hx+8,hy+8);ctx.bezierCurveTo(hx+20,hy+20,hx+14,hy+46,hx+2,hy+50);

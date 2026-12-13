@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>鹈鹕骑自行车 🚲</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#87CEEB;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;font-family:'Segoe UI',sans-serif;overflow:hidden}
+  canvas{display:block;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.25);max-width:100vw}
+  .caption{margin-top:14px;color:#fff;font-size:1.1rem;letter-spacing:.05em;text-shadow:0 2px 6px rgba(0,0,0,.3)}
+</style>
+</head>
+<body>
+<canvas id="c" width="800" height="480"></canvas>
+<p class="caption">🦩 鹈鹕的骑行日记</p>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+const GROUND_Y = H * 0.72;
+const WHEEL_R = 52;
+const FRAME_CX = W / 2;
+const AXLE_Y = GROUND_Y - WHEEL_R;
+
+let t = 0;
+const FPS = 60;
+
+const clouds = [
+  {x:120, y:60, r:34},{x:320, y:40, r:28},{x:560, y:70, r:38},{x:700, y:45, r:24},
+];
+const mountains = [
+  {x:0,h:140,w:220,col:'#5a8f7a'},{x:160,h:180,w:280,col:'#4a7a68'},
+  {x:400,h:150,w:240,col:'#5a8f7a'},{x:580,h:200,w:260,col:'#4a7a68'},
+];
+const trees = [80,230,490,650,740];
+let bgX = 0;
+
+function drawCloud(x,y,r){
+  ctx.save();
+  ctx.fillStyle='rgba(255,255,255,0.88)';
+  ctx.shadowColor='rgba(100,150,255,0.15)';ctx.shadowBlur=10;
+  for(const[dx,dy,dr]of[[-r*.4,r*.2,r*.7],[0,0,r],[r*.5,r*.2,r*.65],[r*.9,r*.3,r*.55],[-r*.8,r*.3,r*.55]]){
+    ctx.beginPath();ctx.arc(x+dx,y+dy,dr,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+}
+function drawMountain(x,h,w,col){
+  ctx.save();ctx.fillStyle=col;
+  ctx.beginPath();ctx.moveTo(x,GROUND_Y);ctx.lineTo(x+w/2,GROUND_Y-h);ctx.lineTo(x+w,GROUND_Y);
+  ctx.closePath();ctx.fill();ctx.restore();
+}
+function drawTree(x){
+  ctx.fillStyle='#7a5c3a';ctx.fillRect(x-5,GROUND_Y-55,10,55);
+  ctx.fillStyle='#2e7d32';ctx.beginPath();ctx.arc(x,GROUND_Y-80,28,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#388e3c';
+  ctx.beginPath();ctx.arc(x-10,GROUND_Y-70,20,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(x+10,GROUND_Y-72,22,0,Math.PI*2);ctx.fill();
+}
+function drawGround(){
+  const sky=ctx.createLinearGradient(0,0,0,GROUND_Y);
+  sky.addColorStop(0,'#5baed6');sky.addColorStop(1,'#c8e6f7');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,GROUND_Y);
+  const grass=ctx.createLinearGradient(0,GROUND_Y,0,H);
+  grass.addColorStop(0,'#7ec850');grass.addColorStop(0.4,'#5a9e32');grass.addColorStop(1,'#3a7a1e');
+  ctx.fillStyle=grass;ctx.fillRect(0,GROUND_Y,W,H-GROUND_Y);
+  ctx.fillStyle='#a0a0a0';ctx.fillRect(0,GROUND_Y-4,W,20);
+  ctx.strokeStyle='#fff';ctx.setLineDash([40,30]);ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(0,GROUND_Y+6);ctx.lineTo(W,GROUND_Y+6);ctx.stroke();
+  ctx.setLineDash([]);
+}
+function drawWheel(cx,cy,r,angle){
+  ctx.save();
+  ctx.strokeStyle='#222';ctx.lineWidth=7;
+  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#555';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(cx,cy,r-6,0,Math.PI*2);ctx.stroke();
+  ctx.fillStyle='#888';ctx.beginPath();ctx.arc(cx,cy,7,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ccc';ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#777';ctx.lineWidth=1.5;
+  for(let i=0;i<8;i++){
+    const a=angle+i*Math.PI/4;
+    ctx.beginPath();ctx.moveTo(cx,cy);
+    ctx.lineTo(cx+Math.cos(a)*r*0.9,cy+Math.sin(a)*r*0.9);ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawBike(wx,angle,pedalAngle){
+  const lx=wx-90,rx=wx+90,ly=AXLE_Y,ry=AXLE_Y;
+  ctx.save();
+  ctx.strokeStyle='#d44';ctx.lineWidth=6;ctx.lineJoin='round';ctx.lineCap='round';
+  const bbx=wx-10,bby=AXLE_Y-10;
+  const stx=wx+10,sty=AXLE_Y-100;
+  const htx=rx,hty=AXLE_Y-60;
+  ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(bbx,bby);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(stx,sty);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bbx,bby);ctx.lineTo(stx,sty);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bbx,bby);ctx.lineTo(htx,hty);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(stx,sty);ctx.lineTo(htx,hty);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(htx,hty);ctx.lineTo(rx,ry);ctx.stroke();
+  ctx.fillStyle='#222';
+  ctx.beginPath();ctx.ellipse(stx-2,sty-2,22,7,-0.15,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#555';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(stx,sty);ctx.lineTo(stx-2,sty+22);ctx.stroke();
+  ctx.strokeStyle='#333';ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(htx,hty);ctx.lineTo(htx,hty-28);ctx.stroke();
+  ctx.strokeStyle='#222';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(htx-18,hty-28);ctx.lineTo(htx+18,hty-28);ctx.stroke();
+  ctx.strokeStyle='#555';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(htx-18,hty-28);ctx.lineTo(htx-18,hty-22);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(htx+18,hty-28);ctx.lineTo(htx+18,hty-22);ctx.stroke();
+  // chain
+  ctx.strokeStyle='#444';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(bbx,bby,16,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#555';
+  ctx.beginPath();ctx.moveTo(bbx,bby+16);ctx.lineTo(lx,ly+WHEEL_R*0.7);ctx.stroke();
+  // pedals
+  for(let s=0;s<2;s++){
+    const a=pedalAngle+s*Math.PI;
+    const px=bbx+Math.cos(a)*20,py=bby+Math.sin(a)*20;
+    ctx.fillStyle='#555';
+    ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);ctx.fill();
+    ctx.save();ctx.translate(px,py);ctx.rotate(a);
+    ctx.fillStyle='#222';ctx.fillRect(-10,-3,20,6);
+    ctx.restore();
+  }
+  ctx.restore();
+  drawWheel(lx,ly,WHEEL_R,angle);
+  drawWheel(rx,ry,WHEEL_R,angle);
+}
+function drawPelican(wx,pedalAngle){
+  // pelican sits on the saddle
+  const stx=wx+10,sty=AXLE_Y-100;
+  const bodyX=stx-5,bodyY=sty-32;
+  ctx.save();
+  // legs connecting to pedals
+  const legColors=['#f4a060','#e09050'];
+  for(let i=0;i<2;i++){
+    const a=pedalAngle+i*Math.PI;
+    const px=wx-10+Math.cos(a)*20,py=AXLE_Y-10+Math.sin(a)*20;
+    ctx.strokeStyle=legColors[i];ctx.lineWidth=5;ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(bodyX+6,bodyY+20);
+    ctx.quadraticCurveTo(bodyX+(px-bodyX)*0.5,bodyY+30,px,py);
+    ctx.stroke();
+  }
+  // tail feathers
+  for(let i=0;i<3;i++){
+    ctx.fillStyle=`rgba(220,220,220,${0.6+i*0.1})`;
+    ctx.save();ctx.translate(bodyX-28,bodyY+14);ctx.rotate(0.4*i*0.3+0.3);
+    ctx.beginPath();ctx.ellipse(0,0,5,18,0,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
+  // body
+  ctx.fillStyle='#f0f0f0';
+  ctx.shadowColor='rgba(0,0,0,0.12)';ctx.shadowBlur=8;
+  ctx.beginPath();ctx.ellipse(bodyX,bodyY,36,24,-0.1,0,Math.PI*2);ctx.fill();
+  ctx.shadowBlur=0;
+  // wing flap
+  const wflap=Math.sin(t*2.5)*0.08;
+  ctx.save();ctx.translate(bodyX,bodyY);ctx.rotate(wflap);
+  ctx.fillStyle='#ddd';
+  ctx.beginPath();ctx.moveTo(-10,0);
+  ctx.bezierCurveTo(-28,-18,-38,2,-32,14);
+  ctx.bezierCurveTo(-20,20,-6,10,-10,0);
+  ctx.fill();ctx.restore();
+  // neck
+  ctx.strokeStyle='#fff';ctx.lineWidth=14;ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.moveTo(bodyX+22,bodyY-6);
+  ctx.quadraticCurveTo(bodyX+34,bodyY-24,bodyX+28,bodyY-42);
+  ctx.stroke();
+  const hx=bodyX+26,hy=bodyY-50;
+  // head
+  ctx.fillStyle='#fff';
+  ctx.beginPath();ctx.arc(hx,hy,18,0,Math.PI*2);ctx.fill();
+  // pouch
+  ctx.fillStyle='#f4a940';
+  ctx.beginPath();ctx.moveTo(hx+8,hy+8);
+  ctx.bezierCurveTo(hx+20,hy+20,hx+14,hy+46,hx+2,hy+50);
+  ctx.bezierCurveTo(hx-4,hy+50,hx-2,hy+20,hx+2,hy+10);
+  ctx.closePath();ctx.fill();
+  // beak
+  ctx.fillStyle='#f4c040';
+  ctx.beginPath();ctx.moveTo(hx+6,hy+4);
+  ctx.lineTo(hx+44,hy+8);ctx.lineTo(hx+42,hy+15);ctx.lineTo(hx+8,hy+10);
+  ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#d49020';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(hx+8,hy+7);ctx.lineTo(hx+42,hy+11);ctx.stroke();
+  // eye
+  ctx.fillStyle='#222';ctx.beginPath();ctx.arc(hx+8,hy-5,4.5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(hx+9.5,hy-6.5,1.5,0,Math.PI*2);ctx.fill();
+  // helmet
+  ctx.fillStyle='#e53935';
+  ctx.beginPath();ctx.arc(hx-2,hy-8,20,Math.PI,0);ctx.fill();
+  ctx.fillStyle='#c62828';
+  for(let i=-1;i<=1;i++){ctx.beginPath();ctx.rect(hx-2+i*7-2,hy-10,4,10);ctx.fill();}
+  ctx.strokeStyle='#ffd54f';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(hx-2,hy,20,0.1,Math.PI*0.9);ctx.stroke();
+  ctx.restore();
+}
+function drawSun(){
+  const sx=W-90,sy=70;
+  ctx.save();
+  ctx.fillStyle='#ffe066';ctx.shadowColor='#ffe06688';ctx.shadowBlur=32;
+  ctx.beginPath();ctx.arc(sx,sy,36,0,Math.PI*2);ctx.fill();
+  ctx.shadowBlur=0;
+  ctx.strokeStyle='#ffd833';ctx.lineWidth=3;
+  for(let i=0;i<8;i++){
+    const a=t*0.3+i*Math.PI/4;
+    ctx.beginPath();
+    ctx.moveTo(sx+Math.cos(a)*42,sy+Math.sin(a)*42);
+    ctx.lineTo(sx+Math.cos(a)*56,sy+Math.sin(a)*56);ctx.stroke();
+  }
+  ctx.restore();
+}
+const birds=[{x:200,y:90,sp:0.4},{x:460,y:70,sp:0.3},{x:620,y:100,sp:0.5}];
+function drawBirds(ox){
+  ctx.save();ctx.strokeStyle='#4466aa';ctx.lineWidth=1.5;ctx.lineCap='round';
+  for(const b of birds){
+    const bx=((b.x-ox*b.sp)%(W+80)+W+80)%(W+80)-40;
+    const flap=Math.sin(t*3+b.x)*5;
+    ctx.beginPath();ctx.moveTo(bx-10,b.y);
+    ctx.quadraticCurveTo(bx-5,b.y+flap,bx,b.y);
+    ctx.quadraticCurveTo(bx+5,b.y+flap,bx+10,b.y);ctx.stroke();
+  }
+  ctx.restore();
+}
+const flowers=[60,160,310,420,580,680,760];
+function drawFlowers(ox){
+  for(const fx of flowers){
+    const x=((fx-ox)%(W+100)+W+100)%(W+100)-50;
+    ctx.strokeStyle='#4a8f30';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(x,GROUND_Y);ctx.lineTo(x,GROUND_Y-18);ctx.stroke();
+    ctx.fillStyle='#ff9fd0';
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3+t*0.2;
+      ctx.beginPath();ctx.ellipse(x+Math.cos(a)*7,GROUND_Y-18+Math.sin(a)*7,5,3,a,0,Math.PI*2);ctx.fill();
+    }
+    ctx.fillStyle='#ffe000';ctx.beginPath();ctx.arc(x,GROUND_Y-18,4,0,Math.PI*2);ctx.fill();
+  }
+}
+let last=null;
+function frame(ts){
+  if(!last)last=ts;
+  const dt=Math.min((ts-last)/1000,0.05);
+  last=ts;t+=dt;
+  const speed=2.4;
+  bgX+=speed*dt*FPS;
+  const wheelAngle=-(bgX/WHEEL_R);
+  const pedalAngle=wheelAngle*0.55;
+  ctx.clearRect(0,0,W,H);
+  drawGround();
+  drawSun();
+  for(const m of mountains){
+    const mx=((m.x-bgX*0.2)%(W+m.w)+W+m.w)%(W+m.w)-m.w;
+    drawMountain(mx,m.h,m.w,m.col);
+  }
+  for(const c of clouds){
+    const cx=((c.x-bgX*0.08)%(W+120)+W+120)%(W+120)-60;
+    drawCloud(cx,c.y,c.r);
+  }
+  drawBirds(bgX);
+  for(const tx of trees){
+    const ex=((tx-bgX*0.6)%(W+120)+W+120)%(W+120)-60;
+    drawTree(ex);
+  }
+  drawFlowers(bgX);
+  drawBike(FRAME_CX,wheelAngle,pedalAngle);
+  drawPelican(FRAME_CX,pedalAngle);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

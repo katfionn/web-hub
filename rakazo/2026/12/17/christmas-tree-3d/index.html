@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>冬夜星愿 · 3D 圣诞树动画</title>
+  <meta name="description" content="交互式 3D 冬夜圣诞树网页：多层覆雪松枝、螺旋彩灯秀、HDR 泛光、飘雪星尘、八音盒旋律与可分享圣诞贺卡。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23081226'/%3E%3Cpolygon points='32,8 20,28 26,28 16,44 24,44 14,54 50,54 40,44 48,44 38,28 44,28' fill='%231d6b43'/%3E%3Cpolygon points='32,4 34,10 40,10 35,14 37,20 32,16 27,20 29,14 24,10 30,10' fill='%23ffd46b'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Noto+Serif+SC:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container" aria-label="3D 圣诞树交互场景"></div>
+
+  <div id="loader" class="loader">
+    <div class="loader-ring"></div>
+    <div class="loader-text">正在点亮冬夜星光…</div>
+  </div>
+
+  <header class="hero-badge" id="hero-badge">
+    <div class="badge-eyebrow">WINTER WONDERLAND · 2026</div>
+    <h1 class="badge-title">Merry Christmas</h1>
+    <p class="badge-subtitle" id="greeting-preview">愿冬夜的星光与温暖常伴你左右</p>
+  </header>
+
+  <div class="top-actions">
+    <button id="btn-music" class="icon-pill" title="播放/暂停八音盒" aria-label="音乐开关">
+      <span class="pill-icon" id="music-icon">♪</span>
+      <span class="pill-label" id="music-label">八音盒</span>
+    </button>
+    <button id="btn-card" class="icon-pill" title="定制圣诞贺卡" aria-label="定制贺卡">
+      <span class="pill-icon">✉</span>
+      <span class="pill-label">写贺卡</span>
+    </button>
+    <button id="btn-toggle-ui" class="icon-pill" title="隐藏/显示控制面板" aria-label="切换界面显示">
+      <span class="pill-icon" id="ui-eye-icon">◉</span>
+      <span class="pill-label" id="ui-eye-label">沉浸模式</span>
+    </button>
+  </div>
+
+  <aside class="control-dock" id="control-dock">
+    <div class="dock-section">
+      <div class="section-label">灯光主题</div>
+      <div class="chip-group" id="theme-chips">
+        <button class="chip active" data-theme="warm">温暖金夜</button>
+        <button class="chip" data-theme="aurora">极光冰雪</button>
+        <button class="chip" data-theme="party">欢庆彩灯</button>
+        <button class="chip" data-theme="breath">星语呼吸</button>
+        <button class="chip" data-theme="off">静谧月夜</button>
+      </div>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <div class="dock-section">
+      <div class="section-label">视角与特效</div>
+      <div class="chip-group">
+        <button class="chip" data-camera="overview">全景</button>
+        <button class="chip" data-camera="star">树顶之星</button>
+        <button class="chip" data-camera="gifts">礼物树下</button>
+        <button class="chip active" id="btn-snow">飘雪</button>
+        <button class="chip active" id="btn-rotate">旋转</button>
+        <button class="chip chip-magic" id="btn-wish">✨ 星愿魔法</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="hint-toast" id="hint-toast">拖拽旋转视角 · 滚轮/双指缩放 · 点击树身触发星愿火花</div>
+
+  <div class="modal-backdrop" id="card-modal" aria-hidden="true">
+    <div class="card-dialog" role="dialog" aria-modal="true" aria-labelledby="card-dialog-title">
+      <button class="modal-close" id="btn-close-modal" aria-label="关闭">✕</button>
+      <div class="card-ornament">❄ ✦ ❄</div>
+      <h2 id="card-dialog-title">定制冬夜圣诞贺卡</h2>
+      <p class="card-desc">写下你的节日祝福，生成专属链接送给朋友，打开即可看到为你点亮的圣诞树。</p>
+      <div class="form-field">
+        <label for="input-greeting">节日祝福语</label>
+        <textarea id="input-greeting" rows="3" maxlength="80" placeholder="愿这棵圣诞树的每一束微光，都为你带来新年的惊喜与温暖。"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="input-sender">署名（可选）</label>
+        <input id="input-sender" type="text" maxlength="24" placeholder="例如：来自远方的朋友" />
+      </div>
+      <div class="modal-actions">
+        <button id="btn-apply-card" class="btn-primary">应用到场景</button>
+        <button id="btn-copy-link" class="btn-secondary">复制专属分享链接</button>
+      </div>
+      <div class="copy-feedback" id="copy-feedback"></div>
+    </div>
+  </div>
+
+  <div class="greeting-card-float" id="greeting-card-float" hidden>
+    <div class="gcf-header">
+      <span>🎄 专属圣诞祝福</span>
+      <button id="btn-hide-gcf" aria-label="收起贺卡">✕</button>
+    </div>
+    <p class="gcf-body" id="gcf-body"></p>
+    <div class="gcf-sender" id="gcf-sender"></div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

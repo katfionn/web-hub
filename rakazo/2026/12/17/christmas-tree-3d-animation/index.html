@@ -8,6 +8,7 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0e1a; font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif; }
   #canvas-container { width: 100%; height: 100%; display: block; }
+  canvas { display: block; }
   #ui {
     position: absolute;
     top: 50%; left: 50%;
@@ -35,20 +36,12 @@
 </div>
 <div class="tree-label">2026 Christmas Tree — 3D Animation</div>
 
-<!-- Three.js from CDN -->
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-  }
-</script>
-<script type="module">
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script src="https://unpkg.com/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+document.getElementById('year').textContent = new Date().getFullYear();
 
 const container = document.getElementById('canvas-container');
-document.getElementById('year').textContent = new Date().getFullYear();
 
 // ---------- Scene ----------
 const scene = new THREE.Scene();
@@ -64,7 +57,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
 
-const controls = new OrbitControls(camera, renderer.domElement);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.05;
 controls.minDistance = 3;
@@ -157,7 +150,7 @@ for (let i = 0; i < 5; i++) {
 }
 starShape.closePath();
 const star = new THREE.Mesh(
-  new ExtrudeGeometry(starShape, { depth: 0.1, bevelEnabled: false }),
+  new THREE.ExtrudeGeometry(starShape, { depth: 0.1, bevelEnabled: false }),
   new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffd700, emissiveIntensity: 0.5 })
 );
 star.position.set(0, -0.6 + (layerCount - 1) * layerHeight * 0.85 + 0.35, 0);
@@ -165,8 +158,9 @@ star.rotation.x = -Math.PI / 2;
 star.castShadow = true;
 treeGroup.add(star);
 
-// Ornaments
+// Ornaments (spheres)
 const ornamentColors = [0xff0044, 0x00ff88, 0x00aaff, 0xffd700, 0xff8800, 0xff00ff];
+const ornaments = [];
 for (let i = 0; i < 28; i++) {
   const theta = Math.random() * Math.PI * 2;
   const phi = Math.acos(1 - Math.random() * 0.85);
@@ -184,9 +178,10 @@ for (let i = 0; i < 28; i++) {
   ball.castShadow = true;
   ball.userData = { baseY: y, floatSpeed: 1 + Math.random(), floatOffset: Math.random() * 6, floatAmp: 0.05 + Math.random() * 0.08 };
   treeGroup.add(ball);
+  ornaments.push(ball);
 }
 
-// Twinkling lights
+// Twinkling lights on tree
 const lightPoints = [];
 const lightGeo = new THREE.SphereGeometry(0.03, 8, 8);
 for (let i = 0; i < 40; i++) {
@@ -202,7 +197,7 @@ for (let i = 0; i < 40; i++) {
   lightPoints.push({ mesh: lightMesh, baseColor: new THREE.Color().setHSL(Math.random(), 1, 0.6), speed: 1 + Math.random() * 2 });
 }
 
-// Falling Snow
+// ---------- Falling Snow ----------
 const snowCount = 120;
 const snowGeo = new THREE.BufferGeometry();
 const snowPos = new Float32Array(snowCount * 3);
@@ -218,7 +213,7 @@ const snowMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.08, transpar
 const snow = new THREE.Points(snowGeo, snowMat);
 scene.add(snow);
 
-// Stars background
+// ---------- Stars background ----------
 const starGeo = new THREE.BufferGeometry();
 const starPos = [];
 for (let i = 0; i < 300; i++) {
@@ -229,11 +224,14 @@ const starMat = new THREE.PointsMaterial({ color: 0xaaaaaa, size: 0.07, transpar
 const stars = new THREE.Points(starGeo, starMat);
 scene.add(stars);
 
-// Animation
+// ---------- Animation ----------
 const clock = new THREE.Clock();
+
 function animate() {
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
+
+  // Tree gentle sway
   treeGroup.rotation.z = Math.sin(t * 0.5) * 0.03;
   treeGroup.children.forEach(child => {
     if (child.userData && child.userData.swaySpeed !== undefined) {
@@ -244,11 +242,17 @@ function animate() {
       child.rotation.y = t * 0.3;
     }
   });
+
+  // Star glow pulse
   star.material.emissiveIntensity = 0.4 + Math.sin(t * 3) * 0.3;
+
+  // Lights twinkle
   lightPoints.forEach(lp => {
     const intensity = 0.4 + Math.sin(t * lp.speed + lp.baseColor.getHex()) * 0.6;
     lp.mesh.material.color.copy(lp.baseColor).multiplyScalar(intensity);
   });
+
+  // Snow fall
   const positions = snow.geometry.attributes.position.array;
   for (let i = 0; i < snowCount; i++) {
     positions[i * 3 + 1] += snowVel[i].y;
@@ -260,17 +264,22 @@ function animate() {
     }
   }
   snow.geometry.attributes.position.needsUpdate = true;
+
+  // Stars slow rotate
   stars.rotation.y = t * 0.02;
   stars.rotation.x = t * 0.01;
+
   controls.update();
   renderer.render(scene, camera);
 }
+
 function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
 window.addEventListener('resize', onResize);
+
 animate();
 </script>
 </body>

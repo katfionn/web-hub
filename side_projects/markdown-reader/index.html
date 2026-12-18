@@ -446,6 +446,7 @@ mark.hl.cur{background:var(--warn);color:#fff;box-shadow:0 2px 8px rgba(234,88,1
 /* ==================================================================
  *  Markdown Reader · 单文件版（ink & jade 排版）
  *  - 自包含 parser（GFM tables / task lists / nested lists / code）
+ *  - 支持地址栏参数 ?url=<Markdown直链> 直接打开并浏览文档
  *  - 路径配置经 XOR + base64 混淆；运行时解码
  *  - 跨域/混源兼容：fetch → XMLHttpRequest → 代理 → 本地文件拾取
  * ================================================================== */
@@ -456,6 +457,22 @@ var __CFG = (function(){
   function xor(s, k){ var o=''; for(var i=0;i<s.length;i++) o+=String.fromCharCode(s.charCodeAt(i)^k.charCodeAt(i%k.length)); return o; }
   function dec(e){ try{ return xor(atob(e), key); }catch(_){ return ''; } }
   function enc(p){ return btoa(xor(p, key)); }
+  function getUrlParam(){
+    var search = window.location.search || '';
+    if (!search) return '';
+    var m = /[?&]url=([^&]*)/.exec(search);
+    if (!m || !m[1]) return '';
+    var raw = m[1];
+    if (/^https?%3A%2F%2F/i.test(raw)){
+      try { return decodeURIComponent(raw).trim(); } catch(_){ return raw.trim(); }
+    }
+    if (/^https?:\/\//i.test(raw)){
+      var tail = search.slice(m.index + 5);
+      if (raw.indexOf('?') !== -1) return tail.trim();
+      return raw.trim();
+    }
+    try { return decodeURIComponent(raw).trim(); } catch(_){ return raw.trim(); }
+  }
   window.__mk = function(path){ var e=enc(path); console.log('%c生成完成，请复制下方字符串替换代码中 pathEnc 字段：','color:#4f46e5;font-weight:bold'); console.log('"'+e+'"'); console.log('%c或直接在控制台执行 __set("'+path+'") 立即生效','color:#71717a'); return e; };
   window.__set = function(path){ localStorage.setItem('md-cfg', JSON.stringify({url:path})); location.reload(); };
   window.__clr = function(){ localStorage.removeItem('md-cfg'); location.reload(); };
@@ -463,6 +480,7 @@ var __CFG = (function(){
   return {
     pathEnc: 'JRAmFRJeSl1GF0UrDT0LD0oCG1keRC9KOwpOEwAQAB5EL0shDAUBOgJfGVsoByYWThIMFkgZbiwKMwkYHgBdbx9dJAY7CQg7JyQcEUs1AGRQJAIRXV4DXCAFIBxPCQE=',   /* ← 默认 "FINAL_REPORT.md" 的密文（控制台 __mk('新路径') 生成替换） */
     proxy: '',                           /* 可选跨域代理前缀，例：'https://your-proxy/?url=' */
+    queryUrl: getUrlParam() || null,     /* 地址栏参数 ?url=<Markdown直链>（优先级最高，不覆盖本地配置） */
     saved: (saved && saved.url) || null,
     dec: dec,
     makeCipher: enc
@@ -653,25 +671,45 @@ var MD = (function(){
 })();
 
 /* ---------- Loader ---------- */
+function escapeMsg(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function validateDocUrl(raw){
+  if (!raw) return null;
+  try{
+    var u = new URL(raw, window.location.href);
+    var okProto = u.protocol === 'https:' || u.protocol === 'http:' ||
+      (window.location.protocol === 'file:' && u.protocol === 'file:');
+    if (!okProto) return null;
+    return u.href;
+  }catch(_){
+    return null;
+  }
+}
+
 function loadFile(url){
   return fetch(url, {cache:'no-store'}).then(function(r){
-    if (!r.ok) throw new Error(r.status);
+    if (!r.ok) throw new Error(String(r.status));
     return r.text();
-  }).catch(function(){
+  }).catch(function(fetchErr){
     return new Promise(function(res, rej){
       try{
         var x = new XMLHttpRequest();
         x.open('GET', url, true);
-        x.onload = function(){ x.status === 0 || x.status < 400 ? res(x.responseText) : rej(x.status); };
-        x.onerror = function(){ rej('xhr-fail'); };
+        x.onload = function(){ x.status === 0 || x.status < 400 ? res(x.responseText) : rej(new Error(String(x.status))); };
+        x.onerror = function(){ rej(fetchErr || new Error('xhr-fail')); };
         x.send();
-      }catch(_){ rej('xhr-blocked'); }
+      }catch(_){ rej(fetchErr || new Error('xhr-blocked')); }
     });
-  }).catch(function(){
+  }).catch(function(err){
     if (__CFG.proxy){
-      return fetch(__CFG.proxy + encodeURIComponent(url)).then(function(r){ return r.text(); });
+      return fetch(__CFG.proxy + encodeURIComponent(url)).then(function(r){
+        if (!r.ok) throw new Error(String(r.status));
+        return r.text();
+      });
     }
-    throw new Error('all-fail');
+    throw err || new Error('all-fail');
   });
 }
 
@@ -984,8 +1022,8 @@ function showEmpty(reason){
   document.getElementById('doc').innerHTML =
     '<div class="empty">' +
     '<h1>翻开一份文档</h1>' +
-    (reason ? '<p style="color:var(--warn)">⚠ '+reason+'</p>' : '') +
-    '<p>打开本地 .md 文件、拖拽到此窗口，或直接粘贴内容</p>' +
+    (reason ? '<p style="color:var(--warn)">⚠ '+escapeMsg(reason)+'</p>' : '') +
+    '<p>打开本地 .md 文件、拖拽到此窗口、直接粘贴内容，或在地址栏追加 ?url=直链地址</p>' +
     '<div class="actions">' +
     '  <button class="btn-lg" onclick="document.getElementById(\'fileIn\').click()">选择文件</button>' +
     '  <button class="btn-lg sec" id="pasteToggle">粘贴内容</button>' +
@@ -1001,6 +1039,33 @@ function showEmpty(reason){
 }
 
 function tryLoadAuto(){
+  var queryRaw = __CFG.queryUrl;
+  if (queryRaw){
+    var targetUrl = validateDocUrl(queryRaw);
+    if (!targetUrl){
+      showEmpty('URL 参数无效或协议不受支持：' + queryRaw);
+      return;
+    }
+    document.getElementById('doc').innerHTML =
+      '<div class="empty"><p style="color:var(--mute)">正在加载文档…</p></div>';
+    loadFile(targetUrl).then(function(txt){
+      render(txt);
+      if (window.location.hash){
+        var targetId = window.location.hash.slice(1);
+        try { targetId = decodeURIComponent(targetId); } catch(_){}
+        var el = targetId && document.getElementById(targetId);
+        if (el) el.scrollIntoView({behavior:'auto', block:'start'});
+      }
+      toast('已加载文档');
+    }).catch(function(err){
+      var detail = (err && err.message) ? err.message : String(err || '');
+      var hint = /^\d{3}$/.test(detail)
+        ? '无法读取指定链接（HTTP ' + detail + '）'
+        : '无法读取指定链接（可能是跨域 CORS、网络限制或地址错误）';
+      showEmpty(hint);
+    });
+    return;
+  }
   var url = __CFG.saved || __CFG.dec(__CFG.pathEnc);
   if (!url){ showEmpty(); return; }
   loadFile(url).then(function(txt){
